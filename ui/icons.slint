@@ -1,0 +1,135 @@
+// Native icon set — 24px stroke paths (Lucide-compatible geometry, MIT).
+import { Theme } from "theme.slint";
+
+export component Icon inherits Path {
+    in property <int> kind: 0;
+    in property <length> icon-size: 16px;
+    in property <brush> color: Theme.muted;
+
+    width: icon-size;
+    height: icon-size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: transparent;
+    stroke: color;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+
+    pure function commands-for(kind: int) -> string {
+        if (kind == 0) {
+            return "M3 3h18v18H3z M9 3v18";
+        }
+        if (kind == 1) {
+            return "M3 3h18v18H3z M15 3v18";
+        }
+        if (kind == 2) {
+            return "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41";
+        }
+        if (kind == 3) {
+            return "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z";
+        }
+        if (kind == 4) {
+            return "M5 12h14";
+        }
+        if (kind == 5) {
+            return "M5 5h14v14H5z";
+        }
+        if (kind == 6) {
+            return "M8 3H5a2 2 0 0 0-2 2v3 M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8 M21 3v5h-5";
+        }
+        if (kind == 7) {
+            return "M18 6 6 18 M6 6l12 12";
+        }
+        if (kind == 8) {
+            return "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15h6";
+        }
+        if (kind == 9) {
+            return "M3 7h6l2 2h10v10H3z M3 7V5h6l2 2";
+        }
+        if (kind == 10) {
+            return "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6";
+        }
+        if (kind == 11) {
+            return "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35";
+        }
+        if (kind == 12) {
+            return "M4 9h16 M4 15h16 M10 3 8 21 M16 3l-2 18";
+        }
+        if (kind == 13) {
+            return "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71";
+        }
+        if (kind == 14) {
+            return "M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6";
+        }
+        if (kind == 15) {
+            return "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6";
+        }
+        if (kind == 16) {
+            return "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01";
+        }
+        if (kind == 17) {
+            return "M9 18l6-6-6-6";
+        }
+        if (kind == 18) {
+            return "M6 9l6 6 6-6";
+        }
+        if (kind == 19) {
+            return "M21 12a9 9 0 1 1-2.64-6.36L21 8 M21 3v5h-5";
+        }
+        if (kind == 20) {
+            return "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z M17 21v-8H7v8 M7 3v5h8";
+        }
+        if (kind == 21) {
+            return "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
+        }
+        if (kind == 22) {
+            return "M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z";
+        }
+        if (kind == 23) {
+            return "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2";
+        }
+        if (kind == 24) {
+            return "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8";
+        }
+        if (kind == 25) {
+            return "M5 12h14 M12 5l7 7-7 7";
+        }
+        if (kind == 26) {
+            return "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z";
+        }
+        if (kind == 27) {
+            return "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z";
+        }
+        if (kind == 28) {
+            return "M2 2l20 20 M16.72 11.06A10.94 10.94 0 0 1 19 12.55 M5 12.55a10.94 10.94 0 0 1 5.17-2.39 M10.71 5.05A16 16 0 0 1 22.58 9 M1.42 9a15.91 15.91 0 0 1 4.7-2.88 M8.53 16.11a6 6 0 0 1 6.95 0 M12 20h.01";
+        }
+        if (kind == 29) {
+            return "M5 11h14v11H5z M7 11V7a5 5 0 0 1 10 0v4";
+        }
+        if (kind == 30) {
+            return "M3 3v5h5 M3.05 13A9 9 0 1 0 6 5.3L3 8 M12 7v5l4 2";
+        }
+        if (kind == 31) {
+            return "M20 6 9 17l-5-5";
+        }
+        if (kind == 32) {
+            return "M18 3a3 3 0 0 0-3 3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 0 0 3-3z";
+        }
+        if (kind == 33) {
+            return "M3 7h6l2 2h10v10H3z";
+        }
+        if (kind == 34) {
+            return "M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z";
+        }
+        if (kind == 35) {
+            return "M12 5v14 M5 12h14";
+        }
+        if (kind == 36) {
+            return "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 18a6 6 0 0 0 0-12v12z";
+        }
+        return "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z";
+    }
+
+    commands: commands-for(root.kind);
+}

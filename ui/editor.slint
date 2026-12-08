@@ -1,0 +1,458 @@
+import { ScrollView } from "std-widgets.slint";
+// Editor surface: toolbar, custom themed text editor and note header.
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { Divider, IconButton, PushButton, SectionLabel } from "widgets.slint";
+import { PreviewPane } from "preview.slint";
+import { BlockView } from "types.slint";
+
+component CodeEditor inherits Rectangle {
+    in-out property <string> text;
+    in property <length> editor-font-size: 14px;
+    in property <int> scroll-line: -1;
+    in property <bool> can-focus: false;
+    in property <int> focus-request: 0;
+    callback edited(string);
+
+    background: transparent;
+
+    changed focus-request => {
+        if (root.can-focus) {
+            input.focus();
+        }
+    }
+
+    public function focus-editor() {
+        input.focus();
+    }
+
+    public function scroll-to-line(line: int) {
+        if (line >= 0) {
+            scroll.content-y = min(0px, -(line * (root.editor-font-size * 1.55)));
+        }
+    }
+
+    changed scroll-line => {
+        if (scroll-line >= 0) {
+            self.scroll-to-line(scroll-line);
+        }
+    }
+
+    scroll := ScrollView {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, input.preferred-height);
+
+        input := TextInput {
+            single-line: false;
+            wrap: word-wrap;
+            font-family: Theme.font-mono;
+            font-size: root.editor-font-size;
+            line-height-factor: 1.55;
+            color: Theme.text;
+            selection-background-color: Theme.selection;
+            selection-foreground-color: Theme.text;
+            page-height: scroll.visible-height;
+            text <=> root.text;
+
+            edited => { root.edited(self.text); }
+
+            cursor-position-changed(pos) => {
+                if (pos.y + scroll.content-y < 0px) {
+                    scroll.content-y = min(0px, max(scroll.visible-height - input.height, -pos.y));
+                } else if (pos.y + scroll.content-y > scroll.visible-height - 24px) {
+                    scroll.content-y = min(0px, max(scroll.visible-height - input.height, scroll.visible-height - pos.y - 24px));
+                }
+            }
+        }
+    }
+}
+
+component SegButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 22px;
+    width: seg.preferred-width;
+    border-radius: 4px;
+    background: active ? Theme.surface : (ta.has-hover ? Theme.elevated : transparent);
+    border-width: active ? 1px : 0px;
+    border-color: Theme.border;
+
+    seg := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        cross-axis-alignment: center;
+        Text {
+            text: root.label;
+            color: root.active ? Theme.text : Theme.muted;
+            font-size: 10px;
+            font-weight: root.active ? 600 : 400;
+            vertical-alignment: center;
+            wrap: no-wrap;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component EditorPane inherits Rectangle {
+    in property <bool> has-note: false;
+    in property <string> title: "";
+    in property <string> rel-path: "";
+    in property <string> folder: "";
+    in property <string> vault-name: "";
+    in property <string> modified-text: "";
+    in property <string> word-count-text: "";
+    in property <string> char-count-text: "";
+    in property <bool> preview-mode: false;
+    in property <int> save-state: 0;
+    in property <bool> autosave: true;
+    in property <length> editor-font-size: 14px;
+    in property <string> search-query: "";
+    in property <[BlockView]> blocks;
+    in-out property <string> content;
+    in property <int> scroll-line: -1;
+
+    callback edited(string);
+    callback save();
+    callback delete-note();
+    callback set-preview(bool);
+    callback new-note();
+    callback open-palette();
+    callback link-clicked(string);
+    callback refresh();
+    callback toggle-outline();
+
+    in property <int> focus-request: 0;
+
+    background: Theme.bg;
+
+    VerticalLayout {
+        spacing: 0px;
+
+        // Toolbar
+        Rectangle {
+            height: 42px;
+            background: Theme.bg;
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 10px;
+                spacing: 8px;
+                cross-axis-alignment: center;
+
+                Icon {
+                    kind: 10;
+                    icon-size: 14px;
+                    color: Theme.faint;
+                    visible: root.has-note;
+                }
+
+                Text {
+                    text: root.has-note
+                        ? (root.vault-name + "  /  " + (root.folder == "" ? root.title : root.folder + "  /  " + root.title))
+                        : "No note open";
+                    color: Theme.muted;
+                    font-size: 10.5px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                // Save state pill
+                if root.has-note: Rectangle {
+                    height: 24px;
+                    width: save-pill.preferred-width;
+                    border-radius: 12px;
+                    background: Theme.elevated-2;
+
+                    save-pill := HorizontalLayout {
+                        padding-left: 9px;
+                        padding-right: 10px;
+                        spacing: 6px;
+                        cross-axis-alignment: center;
+
+                        Rectangle {
+                            width: 6px;
+                            height: 6px;
+                            border-radius: 3px;
+                            background: root.save-state == 0
+                                ? Theme.success
+                                : (root.save-state == 2 ? Theme.accent : Theme.warning);
+                        }
+
+                        Text {
+                            text: root.save-state == 0
+                                ? (root.autosave ? "Saved" : "Saved")
+                                : (root.save-state == 2 ? "Saving..." : "Unsaved");
+                            color: Theme.muted;
+                            font-size: 9.5px;
+                            vertical-alignment: center;
+                            wrap: no-wrap;
+                        }
+                    }
+                }
+
+                // Edit / Preview segmented control
+                if root.has-note: Rectangle {
+                    height: 26px;
+                    width: segment.preferred-width;
+                    border-radius: 6px;
+                    background: Theme.elevated-2;
+
+                    segment := HorizontalLayout {
+                        padding: 2px;
+                        spacing: 2px;
+
+                        SegButton {
+                            label: "Edit";
+                            active: !root.preview-mode;
+                            clicked => { root.set-preview(false); }
+                        }
+
+                        SegButton {
+                            label: "Preview";
+                            active: root.preview-mode;
+                            clicked => { root.set-preview(true); }
+                        }
+                    }
+                }
+
+                if root.has-note: IconButton {
+                    icon: 20;
+                    size: 28px;
+                    icon-size: 15px;
+                    clicked => { root.save(); }
+                }
+
+                if root.has-note: IconButton {
+                    icon: 22;
+                    size: 28px;
+                    icon-size: 15px;
+                    clicked => { root.toggle-outline(); }
+                }
+
+                if root.has-note: IconButton {
+                    icon: 14;
+                    size: 28px;
+                    icon-size: 15px;
+                    clicked => { root.delete-note(); }
+                }
+
+                if root.has-note: IconButton {
+                    icon: 19;
+                    size: 28px;
+                    icon-size: 14px;
+                    clicked => { root.refresh(); }
+                }
+            }
+        }
+
+        Divider { }
+
+        // Empty state
+        if !root.has-note: Rectangle {
+            vertical-stretch: 1;
+            background: Theme.bg;
+
+            VerticalLayout {
+                alignment: center;
+                padding: 48px;
+                spacing: 14px;
+
+                Image {
+                    source: @image-url("../brand/My-Logo.svg");
+                    width: 54px;
+                    height: 54px;
+                    image-fit: contain;
+                    colorize: Theme.accent-soft-strong;
+                }
+
+                Text {
+                    text: "A blank page is a beginning.";
+                    color: Theme.text;
+                    font-family: Theme.font-reading;
+                    font-size: 22px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: "Write freely. Link ideas. Keep everything on your device.";
+                    color: Theme.muted;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                Rectangle { height: 6px; }
+
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 10px;
+
+                    PushButton {
+                        text: "New note";
+                        icon: 35;
+                        accent: true;
+                        clicked => { root.new-note(); }
+                    }
+
+                    PushButton {
+                        text: "Quick switch";
+                        icon: 11;
+                        ghost: true;
+                        clicked => { root.open-palette(); }
+                    }
+                }
+
+                Text {
+                    text: "Ctrl + P for the command palette";
+                    color: Theme.faint;
+                    font-size: 10px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // Note surface
+        if root.has-note: VerticalLayout {
+            spacing: 0px;
+            vertical-stretch: 1;
+
+            // Note header
+            Rectangle {
+                height: root.preview-mode ? 84px : 96px;
+                background: Theme.bg;
+
+                HorizontalLayout {
+                    Rectangle { horizontal-stretch: 1; }
+
+                    Rectangle {
+                        preferred-width: 760px;
+                        min-width: 0px;
+                        max-width: 760px;
+                        background: transparent;
+
+                        VerticalLayout {
+                            padding-top: 18px;
+                            spacing: 4px;
+
+                            Text {
+                                text: root.title;
+                                color: Theme.text;
+                                font-family: Theme.font-reading;
+                                font-size: 24px;
+                                font-weight: 700;
+                                overflow: elide;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                cross-axis-alignment: center;
+
+                                Text {
+                                    text: root.modified-text;
+                                    color: Theme.faint;
+                                    font-size: 9.5px;
+                                    vertical-alignment: center;
+                                }
+
+                                Text {
+                                    text: "·";
+                                    color: Theme.faint;
+                                    font-size: 9.5px;
+                                    vertical-alignment: center;
+                                }
+
+                                Text {
+                                    text: root.word-count-text;
+                                    color: Theme.faint;
+                                    font-size: 9.5px;
+                                    vertical-alignment: center;
+                                }
+
+                                Text {
+                                    text: "·";
+                                    color: Theme.faint;
+                                    font-size: 9.5px;
+                                    vertical-alignment: center;
+                                }
+
+                                Text {
+                                    text: root.char-count-text;
+                                    color: Theme.faint;
+                                    font-size: 9.5px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+
+            Divider { }
+
+            // Body. Both views stay instantiated so the editor id can be
+            // focused, but they sit outside the layout so the hidden one
+            // never consumes vertical space.
+            Rectangle {
+                vertical-stretch: 1;
+                background: transparent;
+
+                PreviewPane {
+                    visible: root.preview-mode;
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: parent.height;
+                    blocks: root.blocks;
+                    empty: root.content == "";
+                    link-clicked(link) => { root.link-clicked(link); }
+                }
+
+                HorizontalLayout {
+                    visible: !root.preview-mode;
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: parent.height;
+                    Rectangle { horizontal-stretch: 1; }
+
+                    Rectangle {
+                        preferred-width: 760px;
+                        min-width: 0px;
+                        max-width: 760px;
+                        background: transparent;
+
+                        editor-pane := CodeEditor {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            height: parent.height;
+                            text <=> root.content;
+                            editor-font-size: root.editor-font-size;
+                            scroll-line: root.scroll-line;
+                            can-focus: !root.preview-mode && root.has-note;
+                            focus-request: root.focus-request;
+                            edited(text) => { root.edited(text); }
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+        }
+    }
+}

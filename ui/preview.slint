@@ -1,0 +1,178 @@
+import { ScrollView } from "std-widgets.slint";
+// Native Markdown preview. Block layout is native; inline formatting is StyledText.
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { BlockView } from "types.slint";
+
+component BlockItem inherits VerticalLayout {
+    in property <BlockView> block;
+    callback link-clicked(string);
+
+    spacing: 0px;
+
+    // Paragraph
+    if block.kind == 0: StyledText {
+        text: block.styled;
+        default-color: Theme.text;
+        default-font-family: Theme.font-reading;
+        default-font-size: 14px;
+        link-color: Theme.link;
+        selectable: true;
+        link-clicked(link) => { root.link-clicked(link); }
+    }
+
+    // Headings
+    if block.kind >= 1 && block.kind <= 6: Text {
+        text: block.text;
+        color: block.kind == 1 ? Theme.h1 : (block.kind == 2 ? Theme.h2 : (block.kind == 3 ? Theme.h3 : (block.kind == 4 ? Theme.h4 : (block.kind == 5 ? Theme.h5 : Theme.h6))));
+        font-family: Theme.font-reading;
+        font-weight: 700;
+        font-size: block.kind == 1 ? 25px : (block.kind == 2 ? 20px : (block.kind == 3 ? 17px : (block.kind == 4 ? 15px : 13.5px)));
+        wrap: word-wrap;
+    }
+
+    // Bullet / ordered list item (StyledText handles the marker)
+    if block.kind == 7: StyledText {
+        text: block.styled;
+        default-color: Theme.text;
+        default-font-family: Theme.font-reading;
+        default-font-size: 14px;
+        link-color: Theme.link;
+        selectable: true;
+        link-clicked(link) => { root.link-clicked(link); }
+    }
+
+    // Blockquote
+    if block.kind == 8: HorizontalLayout {
+        spacing: 0px;
+        Rectangle {
+            width: 2px;
+            background: Theme.accent;
+        }
+        VerticalLayout {
+            padding-left: 14px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            StyledText {
+                text: block.styled;
+                default-color: Theme.muted;
+                default-font-family: Theme.font-reading;
+                default-font-size: 14px;
+                link-color: Theme.link;
+                selectable: true;
+                link-clicked(link) => { root.link-clicked(link); }
+            }
+        }
+    }
+
+    // Fenced code block
+    if block.kind == 9: Rectangle {
+        width: 100%;
+        height: code-col.preferred-height + 24px;
+        background: Theme.code-bg;
+        border-radius: Theme.radius-md;
+        border-width: 1px;
+        border-color: Theme.border-soft;
+
+        code-col := VerticalLayout {
+            x: 14px;
+            y: 12px;
+            width: parent.width - 28px;
+
+            Text {
+                text: block.text;
+                color: Theme.text;
+                font-family: Theme.font-mono;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    // Horizontal rule
+    if block.kind == 10: Rectangle {
+        height: 1px;
+        background: Theme.border;
+    }
+
+    // Task item
+    if block.kind == 11: HorizontalLayout {
+        spacing: 9px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+
+        Rectangle {
+            width: 15px;
+            height: 15px;
+            border-radius: 4px;
+            border-width: 1.5px;
+            border-color: block.level == 1 ? Theme.accent : Theme.border-strong;
+            background: block.level == 1 ? Theme.accent : transparent;
+
+            if block.level == 1: Icon {
+                kind: 31;
+                icon-size: 10px;
+                color: Theme.accent-fg;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+        }
+
+        StyledText {
+            horizontal-stretch: 1;
+            text: block.styled;
+            default-color: block.level == 1 ? Theme.faint : Theme.text;
+            default-font-family: Theme.font-reading;
+            default-font-size: 14px;
+            link-color: Theme.link;
+            selectable: true;
+            vertical-alignment: center;
+            link-clicked(link) => { root.link-clicked(link); }
+        }
+    }
+}
+
+export component PreviewPane inherits Rectangle {
+    in property <[BlockView]> blocks;
+    in property <bool> empty: true;
+    callback link-clicked(string);
+
+    background: Theme.bg;
+
+    if root.empty: VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        padding: 40px;
+
+        Text {
+            text: "Nothing to preview yet";
+            color: Theme.muted;
+            font-size: 13px;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: "Start writing — the preview updates as you type.";
+            color: Theme.faint;
+            font-size: 11px;
+            horizontal-alignment: center;
+        }
+    }
+
+    if !root.empty: ScrollView {
+        content-width: self.visible-width;
+        content-height: body.y + body.preferred-height + 80px;
+
+        body := VerticalLayout {
+            x: max(28px, (root.width - min(root.width - 56px, 760px)) / 2);
+            width: min(root.width - 56px, 760px);
+            y: 28px;
+            spacing: 11px;
+
+            for block in root.blocks: BlockItem {
+                block: block;
+                link-clicked(link) => { root.link-clicked(link); }
+            }
+        }
+    }
+}

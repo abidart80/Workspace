@@ -1,0 +1,74 @@
+// Shared data types passed between Rust and the native Slint UI.
+
+export struct NoteView {
+    name: string,
+    path: string,
+    rel-path: string,
+    folder: string,
+    modified: string,
+}
+
+export struct TagView {
+    name: string,
+    count-text: string,
+}
+
+export struct LinkView {
+    name: string,
+    path: string,
+    snippet: string,
+}
+
+export struct HeadingView {
+    level: int,
+    text: string,
+    line: int,
+}
+
+export struct TrashView {
+    name: string,
+    path: string,
+    when: string,
+}
+
+export struct BlockView {
+    kind: int,
+    text: string,
+    level: int,
+    styled: styled-text,
+}
+
+export struct PaletteView {
+    title: string,
+    subtitle: string,
+    path: string,
+    kind: int,
+    icon: int,
+    index: int,
+}
+
+export struct PropertyView {
+    key: string,
+    value: string,
+}
+
+export struct SearchView {
+    name: string,
+    path: string,
+    folder: string,
+    snippet: string,
+}
+
+export struct VaultView {
+    name: string,
+    path: string,
+}
+
+export struct ProjectView {
+    name: string,
+    path: string,
+    opened-text: string,
+    note-text: string,
+    active: bool,
+    missing: bool,
+}

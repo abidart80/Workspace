@@ -1,0 +1,318 @@
+import { ListView, ScrollView } from "std-widgets.slint";
+// Right inspector: outline, backlinks and frontmatter properties.
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { Divider, EmptyHint, IconButton, SectionLabel } from "widgets.slint";
+import { HeadingView, LinkView, PropertyView } from "types.slint";
+
+component TabButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    height: 30px;
+    border-radius: Theme.radius-sm;
+    background: active ? Theme.elevated-2 : (ta.has-hover ? Theme.elevated : transparent);
+
+    Text {
+        text: root.label;
+        color: root.active ? Theme.text : Theme.muted;
+        font-size: 10px;
+        font-weight: root.active ? 600 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: parent.width;
+        height: parent.height;
+    }
+
+    Rectangle {
+        width: 22px;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.accent;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height;
+        visible: root.active;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component RightPanel inherits Rectangle {
+    in property <string> note-title: "";
+    in property <string> word-count-text: "";
+    in property <[HeadingView]> headings;
+    in property <[LinkView]> links;
+    in property <[PropertyView]> properties;
+    in property <string> reading-time-text: "";
+    in-out property <int> tab: 0;
+
+    callback close-panel();
+    callback heading-clicked(int);
+    callback select-note(string);
+
+    background: Theme.panel;
+
+    Rectangle {
+        x: 0;
+        width: 1px;
+        height: parent.height;
+        background: Theme.border-soft;
+    }
+
+    VerticalLayout {
+        spacing: 0px;
+
+        // Header
+        Rectangle {
+            height: 46px;
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 8px;
+                spacing: 6px;
+                cross-axis-alignment: center;
+
+                SectionLabel {
+                    label: "INSPECTOR";
+                    horizontal-stretch: 1;
+                }
+
+                IconButton {
+                    icon: 1;
+                    size: 24px;
+                    icon-size: 13px;
+                    clicked => { root.close-panel(); }
+                }
+            }
+        }
+
+        Divider { }
+
+        // Tabs
+        Rectangle {
+            height: 38px;
+
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                spacing: 2px;
+
+                TabButton {
+                    label: "Outline";
+                    active: root.tab == 0;
+                    clicked => { root.tab = 0; }
+                }
+
+                TabButton {
+                    label: "Links";
+                    active: root.tab == 1;
+                    clicked => { root.tab = 1; }
+                }
+
+                TabButton {
+                    label: "Info";
+                    active: root.tab == 2;
+                    clicked => { root.tab = 2; }
+                }
+            }
+        }
+
+        Divider { }
+
+        // Outline
+        if root.tab == 0: VerticalLayout {
+            vertical-stretch: 1;
+
+            if root.headings.length == 0: Rectangle {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 22px;
+                    spacing: 8px;
+                    alignment: center;
+                    Icon { kind: 24; icon-size: 24px; color: Theme.faint; }
+                    EmptyHint { message: "Headings in this note will build an outline."; }
+                }
+            }
+
+            if root.headings.length > 0: ListView {
+                for heading in root.headings: Rectangle {
+                    height: 28px;
+                    background: h-ta.has-hover ? Theme.elevated : transparent;
+
+                    Rectangle {
+                        width: 1px;
+                        height: 14px;
+                        x: 18px;
+                        y: (parent.height - self.height) / 2;
+                        background: Theme.border-strong;
+                    }
+
+                    Text {
+                        x: 26px + (heading.level - 1) * 11px;
+                        width: parent.width - self.x - 10px;
+                        text: heading.text;
+                        color: heading.level == 1 ? Theme.text : Theme.muted;
+                        font-size: heading.level == 1 ? 10.5px : 10px;
+                        font-weight: heading.level == 1 ? 600 : 400;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    h-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.heading-clicked(heading.line); }
+                    }
+                }
+            }
+
+            Rectangle { height: 34px; }
+
+            Text {
+                text: root.word-count-text;
+                color: Theme.faint;
+                font-size: 9px;
+                horizontal-alignment: center;
+            }
+        }
+
+        // Backlinks
+        if root.tab == 1: VerticalLayout {
+            vertical-stretch: 1;
+
+            if root.links.length == 0: Rectangle {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 22px;
+                    spacing: 8px;
+                    alignment: center;
+                    Icon { kind: 13; icon-size: 24px; color: Theme.faint; }
+                    EmptyHint { message: "No notes link here yet. Use [[Note name]] to connect ideas."; }
+                }
+            }
+
+            ListView {
+                for link in root.links: Rectangle {
+                    height: 62px;
+                    background: l-ta.has-hover ? Theme.elevated : transparent;
+
+                    VerticalLayout {
+                        padding-left: 14px;
+                        padding-right: 12px;
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        spacing: 2px;
+
+                        Text {
+                            text: link.name;
+                            color: Theme.text;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+
+                        Text {
+                            text: link.snippet;
+                            color: Theme.faint;
+                            font-size: 9.5px;
+                            overflow: elide;
+                        }
+                    }
+
+                    l-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.select-note(link.path); }
+                    }
+                }
+            }
+        }
+
+        // Info / properties
+        if root.tab == 2: VerticalLayout {
+            vertical-stretch: 1;
+
+            if root.properties.length == 0: Rectangle {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 22px;
+                    spacing: 8px;
+                    alignment: center;
+                    Icon { kind: 27; icon-size: 24px; color: Theme.faint; }
+                    EmptyHint { message: "Add YAML frontmatter to see note properties."; }
+                }
+            }
+
+            ListView {
+                for property in root.properties: Rectangle {
+                    height: 34px;
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        cross-axis-alignment: center;
+
+                        Text {
+                            text: property.key;
+                            color: Theme.faint;
+                            font-size: 9.5px;
+                            width: 84px;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+
+                        Text {
+                            text: property.value;
+                            color: Theme.text;
+                            font-size: 10px;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        Divider { }
+
+        Rectangle {
+            height: 30px;
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 12px;
+                spacing: 6px;
+                cross-axis-alignment: center;
+
+                Rectangle {
+                    width: 5px;
+                    height: 5px;
+                    border-radius: 3px;
+                    background: Theme.success;
+                }
+
+                Text {
+                    text: root.reading-time-text;
+                    color: Theme.faint;
+                    font-size: 9px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                Text {
+                    text: "Local";
+                    color: Theme.faint;
+                    font-size: 9px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

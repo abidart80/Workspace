@@ -1,0 +1,533 @@
+// Workspace — native desktop shell.
+import "fonts/Inter-Variable.ttf";
+import "fonts/FiraCode-Variable.ttf";
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { TitleBar } from "titlebar.slint";
+import { Rail, Sidebar } from "sidebar.slint";
+import { EditorPane } from "editor.slint";
+import { RightPanel } from "rightpanel.slint";
+import { StatusBar } from "statusbar.slint";
+import { Onboarding } from "onboarding.slint";
+import { ConfirmOverlay, PaletteOverlay, SettingsOverlay } from "overlays.slint";
+import { ProjectSwitcher } from "project_switcher.slint";
+import {
+    BlockView, HeadingView, LinkView, NoteView, PaletteView, ProjectView, PropertyView,
+    SearchView, TagView, TrashView, VaultView,
+} from "types.slint";
+
+export { Theme }
+
+export component AppWindow inherits Window {
+    title: "Workspace";
+    no-frame: true;
+    resize-border-width: 6px;
+    background: Theme.bg;
+    default-font-family: Theme.font-ui;
+    default-font-size: 12px;
+    preferred-width: 1160px;
+    preferred-height: 640px;
+    min-width: 980px;
+    min-height: 600px;
+
+    // ---------- Models ----------
+    in property <[NoteView]> notes: [];
+    in property <[TagView]> tags: [];
+    in property <[LinkView]> links: [];
+    in property <[HeadingView]> headings: [];
+    in property <[TrashView]> trash: [];
+    in property <[SearchView]> results: [];
+    in property <[BlockView]> blocks: [];
+    in property <[PropertyView]> properties: [];
+    in property <[PaletteView]> palette-items: [];
+    in property <[VaultView]> recent-vaults: [];
+    in property <[ProjectView]> projects: [];
+    in property <string> app-version: "";
+
+    // ---------- Vault ----------
+    in property <bool> has-vault: false;
+    in property <string> vault-name: "";
+    in property <string> vault-path: "";
+    in property <string> note-count-text: "";
+    in property <bool> loading: false;
+
+    // ---------- Active note ----------
+    in property <string> active-title: "";
+    in property <string> active-path: "";
+    in property <string> active-folder: "";
+    in property <string> active-rel: "";
+    in-out property <string> active-content: "";
+    in property <string> modified-text: "";
+    in property <string> word-count-text: "";
+    in property <string> char-count-text: "";
+    in property <string> reading-time-text: "";
+    in property <int> save-state: 0;
+
+    // ---------- UI state ----------
+    in-out property <bool> preview-mode: false;
+    in-out property <int> sidebar-tab: 0;
+    in-out property <bool> sidebar-visible: true;
+    in-out property <bool> right-visible: true;
+    in-out property <length> sidebar-width: 266px;
+    in-out property <length> right-width: 292px;
+    in-out property <string> search-query: "";
+    in property <string> active-tag: "";
+    in property <length> editor-font-size: 14px;
+    in-out property <bool> autosave: true;
+    in-out property <int> editor-scroll-line: -1;
+    in-out property <string> status-message: "";
+
+    // ---------- Overlays ----------
+    in-out property <bool> palette-open: false;
+    in-out property <string> palette-query: "";
+    in-out property <int> palette-selected: 0;
+    in-out property <bool> settings-open: false;
+    in-out property <bool> projects-open: false;
+    in-out property <string> projects-query: "";
+    in-out property <bool> project-creating: false;
+    in-out property <string> project-create-parent: "";
+    in-out property <string> project-create-error: "";
+    in-out property <bool> confirm-open: false;
+    in-out property <string> confirm-title: "";
+    in-out property <string> confirm-body: "";
+    in-out property <string> confirm-label: "Confirm";
+    in-out property <int> confirm-action: 0;
+    in property <string> config-path: "";
+
+    // ---------- Callbacks to Rust ----------
+    callback open-vault();
+    callback open-recent(string);
+    callback close-vault();
+    callback refresh();
+    callback new-note();
+    callback note-selected(string);
+    callback save-note(string);
+    callback content-changed(string);
+    callback delete-note();
+    callback restore-note(string);
+    callback empty-trash();
+    callback search(string);
+    callback tag-selected(string);
+    callback wiki-link(string);
+    callback theme-changed(int);
+    callback palette-query-changed(string);
+    callback palette-opened();
+    callback palette-accepted(string, int);
+    callback set-autosave(bool);
+    callback set-font-size(length);
+    callback open-config();
+    callback projects-query-changed(string);
+    callback project-opened(string);
+    callback project-open-folder();
+    callback project-new();
+    callback project-created(string, string);
+    callback project-create-cancelled();
+    callback project-renamed(string, string);
+    callback project-removed(string);
+    callback confirm-accept();
+    callback confirm-cancel();
+    callback window-minimize();
+    callback window-maximize();
+    callback window-close();
+
+    // ---------- Local helpers ----------
+    public function request-delete() {
+        root.confirm-title = "Move this note to trash?";
+        root.confirm-body = "You can restore it later from the Trash view. Nothing is deleted permanently.";
+        root.confirm-label = "Move to trash";
+        root.confirm-action = 1;
+        root.confirm-open = true;
+    }
+
+    public function request-empty-trash() {
+        root.confirm-title = "Empty the trash?";
+        root.confirm-body = "All notes in the vault trash will be permanently removed. This cannot be undone.";
+        root.confirm-label = "Empty trash";
+        root.confirm-action = 2;
+        root.confirm-open = true;
+    }
+
+    // Keyboard focus does not come back on its own when an overlay is
+    // destroyed, which silently kills every shortcut. Restore it explicitly.
+    public function restore-focus() {
+        app-focus.focus();
+        if (root.has-vault) {
+            editor-pane.focus-request = editor-pane.focus-request + 1;
+        }
+    }
+
+    public function close-palette() {
+        root.palette-open = false;
+        root.palette-query = "";
+        root.palette-selected = 0;
+        root.restore-focus();
+    }
+
+    public function show-palette() {
+        root.palette-open = true;
+        root.palette-query = "";
+        root.palette-selected = 0;
+        root.palette-opened();
+    }
+
+    public function show-projects() {
+        root.projects-open = true;
+        root.projects-query = "";
+        root.project-creating = false;
+        root.project-create-parent = "";
+        root.project-create-error = "";
+        root.projects-query-changed("");
+    }
+
+    public function close-projects() {
+        root.projects-open = false;
+        root.projects-query = "";
+        root.project-creating = false;
+        root.project-create-parent = "";
+        root.project-create-error = "";
+        root.restore-focus();
+    }
+
+    // Rust can also close the switcher (after creating a project); restore
+    // keyboard focus whenever the overlay leaves the screen.
+    changed projects-open => {
+        if (!root.projects-open) {
+            root.restore-focus();
+        }
+    }
+
+    function handle-shortcut(event: KeyEvent) -> EventResult {
+        if (event.modifiers.control) {
+            if (event.text == "s") {
+                root.save-note(root.active-content);
+                return accept;
+            }
+            if (event.text == "n") {
+                root.new-note();
+                return accept;
+            }
+            if (event.text == "o") {
+                root.open-vault();
+                return accept;
+            }
+            if (event.text == "p") {
+                root.show-palette();
+                return accept;
+            }
+            if (event.text == "b") {
+                root.sidebar-visible = !root.sidebar-visible;
+                return accept;
+            }
+            if (event.text == "e") {
+                root.preview-mode = !root.preview-mode;
+                root.restore-focus();
+                return accept;
+            }
+            if (event.text == "f" && event.modifiers.shift) {
+                root.sidebar-visible = true;
+                root.sidebar-tab = 1;
+                return accept;
+            }
+        }
+        if (event.text == Key.Escape) {
+            if (root.palette-open) {
+                root.close-palette();
+                return accept;
+            }
+            if (root.settings-open) {
+                root.settings-open = false;
+                root.restore-focus();
+                return accept;
+            }
+            if (root.projects-open) {
+                root.close-projects();
+                return accept;
+            }
+            if (root.confirm-open) {
+                root.confirm-open = false;
+                root.restore-focus();
+                return accept;
+            }
+        }
+        return reject;
+    }
+
+    app-focus := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        init => { self.focus(); }
+
+        key-pressed(event) => { return root.handle-shortcut(event); }
+
+        VerticalLayout {
+            spacing: 0px;
+
+            TitleBar {
+                vault-name: root.vault-name;
+                sidebar-visible: root.sidebar-visible;
+                right-visible: root.right-visible;
+                mode: Theme.mode;
+                loading: root.loading;
+                toggle-sidebar => { root.sidebar-visible = !root.sidebar-visible; }
+                toggle-right => { root.right-visible = !root.right-visible; }
+                toggle-theme => {
+                    Theme.mode = Math.mod(Theme.mode + 1, 4);
+                    root.theme-changed(Theme.mode);
+                }
+                open-palette => {
+                    root.show-palette();
+                }
+                open-vault => { root.show-projects(); }
+                minimize => { root.window-minimize(); }
+                maximize => { root.window-maximize(); }
+                close-window => { root.window-close(); }
+            }
+
+            HorizontalLayout {
+                spacing: 0px;
+                vertical-stretch: 1;
+
+                Rail {
+                    active-tab: root.sidebar-tab;
+                    has-vault: root.has-vault;
+                    mode: Theme.mode;
+                    new-note => { root.new-note(); }
+                    select-tab(tab) => { root.sidebar-tab = tab; }
+                    open-vault => { root.show-projects(); }
+                    open-settings => { root.settings-open = true; }
+                    toggle-theme => {
+                        Theme.mode = Math.mod(Theme.mode + 1, 4);
+                        root.theme-changed(Theme.mode);
+                    }
+                }
+
+                if root.sidebar-visible: Sidebar {
+                    width: root.sidebar-width;
+                    active-tab: root.sidebar-tab;
+                    has-vault: root.has-vault;
+                    vault-name: root.vault-name;
+                    vault-path: root.vault-path;
+                    note-count-text: root.note-count-text;
+                    active-path: root.active-path;
+                    active-tag: root.active-tag;
+                    search-query: root.search-query;
+                    notes: root.notes;
+                    tags: root.tags;
+                    links: root.links;
+                    trash: root.trash;
+                    results: root.results;
+                    loading: root.loading;
+
+                    open-vault => { root.show-projects(); }
+                    new-note => { root.new-note(); }
+                    select-note(path) => { root.note-selected(path); }
+                    search(text) => {
+                        root.search-query = text;
+                        root.search(text);
+                    }
+                    select-tag(name) => { root.tag-selected(name); }
+                    restore(path) => { root.restore-note(path); }
+                    empty-trash => { root.request-empty-trash(); }
+                }
+
+                if root.sidebar-visible: Rectangle {
+                    width: 5px;
+                    background: left-split.has-hover || left-split.pressed ? Theme.accent : transparent;
+
+                    left-split := TouchArea {
+                        mouse-cursor: col-resize;
+                        property <length> start-width: 266px;
+
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down) {
+                                self.start-width = root.sidebar-width;
+                            } else if (event.kind == PointerEventKind.move && self.pressed) {
+                                root.sidebar-width = (self.start-width + self.mouse-x - self.pressed-x).clamp(208px, 430px);
+                            }
+                        }
+                    }
+                }
+
+                // Main content
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.bg;
+
+                    Onboarding {
+                        visible: !root.has-vault;
+                        width: parent.width;
+                        height: parent.height;
+                        recent: root.recent-vaults;
+                        open-vault => { root.show-projects(); }
+                        open-folder => { root.open-vault(); }
+                        open-recent(path) => { root.open-recent(path); }
+                    }
+
+                    editor-pane := EditorPane {
+                        visible: root.has-vault;
+                        width: parent.width;
+                        height: parent.height;
+                        has-note: root.active-path != "";
+                        title: root.active-title;
+                        rel-path: root.active-rel;
+                        folder: root.active-folder;
+                        vault-name: root.vault-name;
+                        modified-text: root.modified-text;
+                        word-count-text: root.word-count-text;
+                        char-count-text: root.char-count-text;
+                        preview-mode: root.preview-mode;
+                        save-state: root.save-state;
+                        autosave: root.autosave;
+                        editor-font-size: root.editor-font-size;
+                        search-query: root.search-query;
+                        blocks: root.blocks;
+                        content: root.active-content;
+                        scroll-line: root.editor-scroll-line;
+
+                        edited(text) => {
+                            root.active-content = text;
+                            root.content-changed(text);
+                        }
+                        save => { root.save-note(root.active-content); }
+                        delete-note => { root.request-delete(); }
+                        set-preview(value) => { root.preview-mode = value; root.restore-focus(); }
+                        new-note => { root.new-note(); }
+                        open-palette => {
+                            root.show-palette();
+                        }
+                        link-clicked(link) => { root.wiki-link(link); }
+                        refresh => { root.refresh(); }
+                        toggle-outline => { root.right-visible = !root.right-visible; }
+                    }
+                }
+
+                if root.right-visible: Rectangle {
+                    width: 5px;
+                    background: right-split.has-hover || right-split.pressed ? Theme.accent : transparent;
+
+                    right-split := TouchArea {
+                        mouse-cursor: col-resize;
+                        property <length> start-width: 292px;
+
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down) {
+                                self.start-width = root.right-width;
+                            } else if (event.kind == PointerEventKind.move && self.pressed) {
+                                root.right-width = (self.start-width - (self.mouse-x - self.pressed-x)).clamp(240px, 390px);
+                            }
+                        }
+                    }
+                }
+
+                if root.right-visible && root.has-vault: RightPanel {
+                    width: root.right-width;
+                    note-title: root.active-title;
+                    word-count-text: root.word-count-text;
+                    headings: root.headings;
+                    links: root.links;
+                    properties: root.properties;
+                    reading-time-text: root.reading-time-text;
+                    close-panel => { root.right-visible = false; }
+                    heading-clicked(line) => { root.editor-scroll-line = line; }
+                    select-note(path) => { root.note-selected(path); }
+                }
+            }
+
+            StatusBar {
+                vault-path: root.vault-path;
+                note-count-text: root.note-count-text;
+                word-count-text: root.word-count-text;
+                char-count-text: root.char-count-text;
+                save-state: root.save-state;
+                save-label: root.status-message != "" ? root.status-message : (root.save-state == 0
+                    ? (root.active-path == "" ? "Ready" : "Saved")
+                    : (root.save-state == 2 ? "Saving..." : "Edited"));
+                has-vault: root.has-vault;
+                offline: true;
+            }
+        }
+
+        // ---------- Overlays ----------
+        if root.palette-open: PaletteOverlay {
+            width: parent.width;
+            height: parent.height;
+            items: root.palette-items;
+            query: root.palette-query;
+            selected: root.palette-selected;
+            app-version: root.app-version;
+            close => { root.close-palette(); }
+            query-changed(text) => {
+                root.palette-query = text;
+                root.palette-query-changed(text);
+            }
+            chosen(path, kind) => {
+                root.palette-accepted(path, kind);
+                root.close-palette();
+            }
+        }
+
+        if root.projects-open: ProjectSwitcher {
+            width: parent.width;
+            height: parent.height;
+            projects: root.projects;
+            query: root.projects-query;
+            creating: root.project-creating;
+            create-parent: root.project-create-parent;
+            create-error: root.project-create-error;
+            close => { root.close-projects(); }
+            query-changed(text) => {
+                root.projects-query = text;
+                root.projects-query-changed(text);
+            }
+            open-folder => { root.project-open-folder(); }
+            new-project => { root.project-new(); }
+            open-project(path) => { root.project-opened(path); }
+            rename(path, name) => { root.project-renamed(path, name); }
+            remove(path) => { root.project-removed(path); }
+            create(parent, name) => { root.project-created(parent, name); }
+            cancel-create => { root.project-create-cancelled(); }
+        }
+
+        if root.settings-open: SettingsOverlay {
+            width: parent.width;
+            height: parent.height;
+            theme-mode: Theme.mode;
+            autosave: root.autosave;
+            editor-font-size: root.editor-font-size;
+            vault-path: root.vault-path;
+            config-path: root.config-path;
+            app-version: root.app-version;
+            close => { root.settings-open = false; root.restore-focus(); }
+            set-theme-mode(mode) => {
+                Theme.mode = mode;
+                root.theme-changed(mode);
+            }
+            set-autosave(value) => {
+                root.autosave = value;
+                root.set-autosave(value);
+            }
+            set-font-size(size) => { root.set-font-size(size); }
+            open-config => { root.open-config(); }
+            open-vault => { root.open-vault(); }
+        }
+
+        if root.confirm-open: ConfirmOverlay {
+            width: parent.width;
+            height: parent.height;
+            title: root.confirm-title;
+            body: root.confirm-body;
+            confirm-label: root.confirm-label;
+            danger: true;
+            confirm => {
+                root.confirm-open = false;
+                root.confirm-accept();
+                root.restore-focus();
+            }
+            cancel => {
+                root.confirm-open = false;
+                root.confirm-cancel();
+                root.restore-focus();
+            }
+        }
+    }
+}

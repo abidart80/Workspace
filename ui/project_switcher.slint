@@ -1,0 +1,587 @@
+// Project switcher / manager.
+//
+// Lists every known local project with its path, last-opened time and last
+// note. Rows can be opened, renamed (display label only) or removed from the
+// list; the folder on disk is never changed here.
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import {
+    BrandMark, CountBadge, Divider, IconButton, Kbd, PushButton,
+} from "widgets.slint";
+import { ProjectView } from "types.slint";
+
+component ProjectRow inherits Rectangle {
+    in property <string> project-name: "";
+    in property <string> project-path: "";
+    in property <string> opened-text: "";
+    in property <string> note-text: "";
+    in property <bool> active: false;
+    in property <bool> missing: false;
+    in property <bool> renaming: false;
+    in property <string> rename-value: "";
+    in property <bool> removing: false;
+
+    callback open();
+    callback begin-rename();
+    callback rename-edited(string);
+    callback commit-rename(string);
+    callback cancel-rename();
+    callback begin-remove();
+    callback commit-remove();
+    callback cancel-remove();
+
+    height: 88px;
+    background: root.active
+        ? Theme.accent-soft
+        : (row-ta.has-hover && !root.missing && !root.renaming && !root.removing
+            ? Theme.elevated-2
+            : transparent);
+
+    Rectangle {
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Theme.border-soft;
+    }
+
+    Rectangle {
+        width: 2px;
+        height: 34px;
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        border-radius: 1px;
+        background: Theme.accent;
+        visible: root.active;
+    }
+
+    // Behind the row content so the inline action buttons stay clickable.
+    row-ta := TouchArea {
+        enabled: !root.missing && !root.renaming && !root.removing;
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 14px;
+        spacing: 12px;
+        cross-axis-alignment: center;
+
+        Rectangle {
+            width: 34px;
+            height: 34px;
+            border-radius: Theme.radius-md;
+            background: root.active ? Theme.accent-soft-strong : Theme.elevated-2;
+
+            Icon {
+                kind: 9;
+                icon-size: 16px;
+                color: root.missing
+                    ? Theme.faint
+                    : (root.active ? Theme.accent : Theme.muted);
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+            alignment: center;
+
+            HorizontalLayout {
+                spacing: 8px;
+                cross-axis-alignment: center;
+
+                if root.renaming: Rectangle {
+                    horizontal-stretch: 1;
+                    height: 26px;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.bg;
+                    border-width: 1px;
+                    border-color: rename-input.has-focus ? Theme.accent : Theme.border;
+
+                    rename-input := TextInput {
+                        x: 8px;
+                        y: 0;
+                        width: parent.width - 16px;
+                        height: parent.height;
+                        single-line: true;
+                        vertical-alignment: center;
+                        color: Theme.text;
+                        font-size: 12px;
+                        selection-background-color: Theme.selection;
+                        selection-foreground-color: Theme.text;
+                        text: root.rename-value;
+
+                        init => { self.focus(); }
+
+                        edited => { root.rename-edited(self.text); }
+
+                        key-pressed(event) => {
+                            if (event.text == Key.Return) {
+                                root.commit-rename(self.text);
+                                return accept;
+                            }
+                            if (event.text == Key.Escape) {
+                                root.cancel-rename();
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+                }
+
+                if !root.renaming: Text {
+                    text: root.project-name;
+                    color: root.missing ? Theme.muted : (root.active ? Theme.accent : Theme.text);
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    wrap: no-wrap;
+                    horizontal-stretch: 1;
+                }
+
+                if root.active && !root.renaming: CountBadge {
+                    text: "OPEN";
+                    tone: Theme.accent;
+                    fill: Theme.accent-soft-strong;
+                }
+            }
+
+            Text {
+                text: root.project-path;
+                color: Theme.faint;
+                font-size: 9.5px;
+                overflow: elide;
+                wrap: no-wrap;
+            }
+
+            Text {
+                text: root.missing
+                    ? "Folder not found"
+                    : (root.removing
+                        ? "Files on disk stay untouched."
+                        : (root.note-text == ""
+                            ? root.opened-text
+                            : root.opened-text + "  ·  " + root.note-text));
+                color: root.missing
+                    ? Theme.danger
+                    : (root.removing ? Theme.warning : Theme.faint);
+                font-size: 9px;
+                overflow: elide;
+                wrap: no-wrap;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: end;
+
+            if root.renaming: PushButton {
+                text: "Save";
+                accent: true;
+                clicked => { root.commit-rename(root.rename-value); }
+            }
+
+            if root.renaming: PushButton {
+                text: "Cancel";
+                ghost: true;
+                clicked => { root.cancel-rename(); }
+            }
+
+            if root.removing && !root.renaming: PushButton {
+                text: "Remove";
+                danger: true;
+                clicked => { root.commit-remove(); }
+            }
+
+            if root.removing && !root.renaming: PushButton {
+                text: "Cancel";
+                ghost: true;
+                clicked => { root.cancel-remove(); }
+            }
+
+            if !root.renaming && !root.removing && !root.missing: PushButton {
+                text: "Rename";
+                ghost: true;
+                clicked => { root.begin-rename(); }
+            }
+
+            if !root.renaming && !root.removing: PushButton {
+                text: "Remove";
+                ghost: true;
+                clicked => { root.begin-remove(); }
+            }
+        }
+    }
+}
+
+export component ProjectSwitcher inherits Rectangle {
+    in property <[ProjectView]> projects: [];
+
+    in-out property <string> query: "";
+    in property <bool> creating: false;
+    in property <string> create-parent: "";
+    in property <string> create-error: "";
+
+    callback close();
+    callback query-changed(string);
+    callback open-folder();
+    callback new-project();
+    callback open-project(string);
+    callback rename(string, string);
+    callback remove(string);
+    callback create(string, string);
+    callback cancel-create();
+
+    in-out property <string> renaming-path: "";
+    in-out property <string> rename-value: "";
+    in-out property <string> removing-path: "";
+    in-out property <string> create-name: "";
+
+    background: Theme.scrim;
+
+    TouchArea {
+        clicked => { root.close(); }
+    }
+
+    Rectangle {
+        width: min(parent.width - 100px, 760px);
+        height: min(parent.height - 100px, 560px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.elevated;
+        border-radius: Theme.radius-lg;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+
+        // Absorb clicks on the card itself.
+        TouchArea { }
+
+        VerticalLayout {
+            spacing: 0px;
+
+            Rectangle {
+                height: 58px;
+
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    cross-axis-alignment: center;
+
+                    BrandMark { mark-size: 20px; }
+
+                    Text {
+                        text: "Projects";
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    PushButton {
+                        text: "Open folder";
+                        icon: 9;
+                        ghost: true;
+                        clicked => { root.open-folder(); }
+                    }
+
+                    PushButton {
+                        text: "New project";
+                        icon: 35;
+                        ghost: true;
+                        clicked => { root.new-project(); }
+                    }
+
+                    IconButton {
+                        icon: 7;
+                        size: 28px;
+                        icon-size: 14px;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+
+            Divider { }
+
+            Rectangle {
+                height: 46px;
+
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 14px;
+                    spacing: 10px;
+                    cross-axis-alignment: center;
+
+                    Icon {
+                        kind: 11;
+                        icon-size: 14px;
+                        color: Theme.faint;
+                    }
+
+                    search-input := TextInput {
+                        horizontal-stretch: 1;
+                        single-line: true;
+                        vertical-alignment: center;
+                        color: Theme.text;
+                        font-size: 11.5px;
+                        selection-background-color: Theme.selection;
+                        selection-foreground-color: Theme.text;
+                        text <=> root.query;
+
+                        init => { self.focus(); }
+
+                        edited => { root.query-changed(self.text); }
+
+                        key-pressed(event) => {
+                            if (event.text == Key.Escape) {
+                                root.close();
+                                return accept;
+                            }
+                            if (event.text == Key.Return) {
+                                if (root.projects.length > 0 && !root.projects[0].missing) {
+                                    root.close();
+                                    root.open-project(root.projects[0].path);
+                                }
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+
+                    Kbd { label: "Esc"; }
+                }
+            }
+
+            Divider { }
+
+            if root.creating: Rectangle {
+                height: root.create-error == "" ? 108px : 124px;
+                background: Theme.surface;
+
+                VerticalLayout {
+                    padding-left: 18px;
+                    padding-right: 18px;
+                    padding-top: 12px;
+                    padding-bottom: 12px;
+                    spacing: 6px;
+
+                    Text {
+                        text: "New project";
+                        color: Theme.text;
+                        font-size: 11.5px;
+                        font-weight: 600;
+                    }
+
+                    Text {
+                        text: "Create an empty folder in " + root.create-parent;
+                        color: Theme.faint;
+                        font-size: 9.5px;
+                        overflow: elide;
+                        wrap: no-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        cross-axis-alignment: center;
+
+                        Text {
+                            text: "Name";
+                            color: Theme.muted;
+                            font-size: 10px;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 30px;
+                            border-radius: Theme.radius-sm;
+                            background: Theme.bg;
+                            border-width: 1px;
+                            border-color: create-input.has-focus
+                                ? Theme.accent
+                                : (root.create-error == "" ? Theme.border : Theme.danger);
+
+                            create-input := TextInput {
+                                x: 9px;
+                                y: 0;
+                                width: parent.width - 18px;
+                                height: parent.height;
+                                single-line: true;
+                                vertical-alignment: center;
+                                color: Theme.text;
+                                font-size: 11.5px;
+                                selection-background-color: Theme.selection;
+                                selection-foreground-color: Theme.text;
+                                text <=> root.create-name;
+
+                                init => { self.focus(); }
+
+                                key-pressed(event) => {
+                                    if (event.text == Key.Return) {
+                                        root.create(root.create-parent, self.text);
+                                        return accept;
+                                    }
+                                    if (event.text == Key.Escape) {
+                                        root.cancel-create();
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                            }
+                        }
+
+                        PushButton {
+                            text: "Create";
+                            accent: true;
+                            clicked => { root.create(root.create-parent, root.create-name); }
+                        }
+
+                        PushButton {
+                            text: "Cancel";
+                            ghost: true;
+                            clicked => { root.cancel-create(); }
+                        }
+                    }
+
+                    if root.create-error != "": Text {
+                        text: root.create-error;
+                        color: Theme.danger;
+                        font-size: 9.5px;
+                        wrap: no-wrap;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            if root.creating: Divider { }
+
+            if root.projects.length == 0 && !root.creating: Rectangle {
+                vertical-stretch: 1;
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    padding: 24px;
+
+                    Icon {
+                        kind: 9;
+                        icon-size: 30px;
+                        color: Theme.faint;
+                    }
+
+                    Text {
+                        text: root.query == "" ? "No projects yet" : "No matching projects";
+                        color: Theme.muted;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                    }
+
+                    Text {
+                        text: root.query == ""
+                            ? "Open a folder or create a new project to get started."
+                            : "Try another project name or path.";
+                        color: Theme.faint;
+                        font-size: 10px;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if root.projects.length > 0: ListView {
+                vertical-stretch: 1;
+
+                for project in root.projects: ProjectRow {
+                    project-name: project.name;
+                    project-path: project.path;
+                    opened-text: project.opened-text;
+                    note-text: project.note-text;
+                    active: project.active;
+                    missing: project.missing;
+                    renaming: root.renaming-path == project.path;
+                    rename-value: root.rename-value;
+                    removing: root.removing-path == project.path;
+
+                    open => {
+                        if (!project.missing) {
+                            root.close();
+                            root.open-project(project.path);
+                        }
+                    }
+                    begin-rename => {
+                        root.removing-path = "";
+                        root.renaming-path = project.path;
+                        root.rename-value = project.name;
+                    }
+                    rename-edited(value) => { root.rename-value = value; }
+                    commit-rename(value) => {
+                        if (value != "") {
+                            root.rename(project.path, value);
+                        }
+                        root.renaming-path = "";
+                        root.rename-value = "";
+                    }
+                    cancel-rename => {
+                        root.renaming-path = "";
+                        root.rename-value = "";
+                    }
+                    begin-remove => {
+                        root.renaming-path = "";
+                        root.removing-path = project.path;
+                    }
+                    commit-remove => {
+                        root.removing-path = "";
+                        root.remove(project.path);
+                    }
+                    cancel-remove => { root.removing-path = ""; }
+                }
+            }
+
+            Divider { }
+
+            Rectangle {
+                height: 36px;
+
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 14px;
+                    spacing: 12px;
+                    cross-axis-alignment: center;
+
+                    Text {
+                        text: root.projects.length == 1
+                            ? "1 project"
+                            : root.projects.length + " projects";
+                        color: Theme.faint;
+                        font-size: 9px;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: "Rename changes the label only; files on disk stay untouched.";
+                        color: Theme.faint;
+                        font-size: 9px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                        wrap: no-wrap;
+                    }
+
+                    Text {
+                        text: "Esc Close";
+                        color: Theme.faint;
+                        font-size: 9px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}

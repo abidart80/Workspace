@@ -1,0 +1,120 @@
+// Bottom status strip.
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+
+export component StatusBar inherits Rectangle {
+    in property <string> vault-path: "";
+    in property <string> note-count-text: "";
+    in property <string> word-count-text: "";
+    in property <string> char-count-text: "";
+    in property <string> save-label: "Ready";
+    in property <int> save-state: 0;
+    in property <bool> has-vault: false;
+    in property <bool> offline: true;
+
+    height: Theme.statusbar-h;
+    background: Theme.panel;
+
+    Rectangle {
+        y: 0;
+        width: parent.width;
+        height: 1px;
+        background: Theme.border-soft;
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 7px;
+        cross-axis-alignment: center;
+
+        Rectangle {
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: root.has-vault ? Theme.success : Theme.faint;
+        }
+
+        Text {
+            text: root.has-vault ? "Local-first" : "Welcome";
+            color: Theme.muted;
+            font-size: 9px;
+            font-weight: 600;
+            vertical-alignment: center;
+            wrap: no-wrap;
+        }
+
+        Text {
+            text: "·";
+            color: Theme.faint;
+            font-size: 9px;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.offline ? "Offline" : "Online";
+            color: Theme.faint;
+            font-size: 9px;
+            vertical-alignment: center;
+            wrap: no-wrap;
+        }
+
+        Text {
+            text: "·";
+            color: Theme.faint;
+            font-size: 9px;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.vault-path == "" ? "No vault selected" : root.vault-path;
+            color: Theme.faint;
+            font-size: 9px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+
+        if root.note-count-text != "": Text {
+            text: root.note-count-text;
+            color: Theme.faint;
+            font-size: 9px;
+            vertical-alignment: center;
+        }
+
+        Rectangle { width: 3px; height: 4px; }
+
+        Text {
+            text: root.word-count-text;
+            color: Theme.faint;
+            font-size: 9px;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.char-count-text;
+            color: Theme.faint;
+            font-size: 9px;
+            vertical-alignment: center;
+        }
+
+        Rectangle { width: 3px; height: 4px; }
+
+        Rectangle {
+            width: 5px;
+            height: 5px;
+            border-radius: 3px;
+            background: root.save-state == 0
+                ? Theme.success
+                : (root.save-state == 2 ? Theme.accent : Theme.warning);
+        }
+
+        Text {
+            text: root.save-label;
+            color: Theme.muted;
+            font-size: 9px;
+            vertical-alignment: center;
+            wrap: no-wrap;
+        }
+    }
+}

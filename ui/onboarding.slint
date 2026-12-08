@@ -1,0 +1,271 @@
+import { ScrollView } from "std-widgets.slint";
+// Welcome / "no vault open" experience.
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { BrandMark, Divider, Kbd, PushButton, SectionLabel } from "widgets.slint";
+import { VaultView } from "types.slint";
+
+component FeatureCard inherits Rectangle {
+    in property <int> icon: 0;
+    in property <string> title;
+    in property <string> body;
+
+    height: 84px;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border-soft;
+    background: Theme.surface;
+
+    VerticalLayout {
+        padding: 13px;
+        spacing: 5px;
+
+        HorizontalLayout {
+            spacing: 7px;
+            cross-axis-alignment: center;
+
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                border-radius: 6px;
+                background: Theme.accent-soft;
+
+                Icon {
+                    kind: root.icon;
+                    icon-size: 12px;
+                    color: Theme.accent;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 10.5px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+
+        Text {
+            text: root.body;
+            color: Theme.faint;
+            font-size: 9px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component Onboarding inherits Rectangle {
+    in property <[VaultView]> recent;
+
+    callback open-vault();
+    callback open-folder();
+    callback open-recent(string);
+
+    background: Theme.bg;
+
+    ScrollView {
+        content-width: self.visible-width;
+        content-height: col.y + col.preferred-height + 60px;
+
+        col := VerticalLayout {
+            x: max(28px, (root.width - min(root.width - 56px, 600px)) / 2);
+            width: min(root.width - 56px, 600px);
+            y: max(40px, (root.height - 560px) / 2);
+            spacing: 0px;
+
+            // Brand lockup
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: center;
+
+                BrandMark { mark-size: 30px; }
+
+                Text {
+                    text: "Workspace";
+                    color: Theme.text;
+                    font-size: 18px;
+                    font-weight: 700;
+                    letter-spacing: 0.4px;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle { height: 26px; }
+
+            Text {
+                text: "Be yourself.\nDo what you want to enjoy.";
+                color: Theme.text;
+                font-family: Theme.font-reading;
+                font-size: 30px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                line-height-factor: 1.28;
+            }
+
+            Rectangle { height: 12px; }
+
+            Text {
+                text: "A place to write notes, connect ideas, and keep everything on your own device.";
+                color: Theme.muted;
+                font-family: Theme.font-reading;
+                font-size: 13px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+
+            Rectangle { height: 22px; }
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 10px;
+
+                PushButton {
+                    text: "Open a project";
+                    icon: 9;
+                    accent: true;
+                    clicked => { root.open-vault(); }
+                }
+
+                PushButton {
+                    text: "Open folder";
+                    icon: 9;
+                    ghost: true;
+                    clicked => { root.open-folder(); }
+                }
+            }
+
+            Rectangle { height: 10px; }
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+
+                Text {
+                    text: "Tip: press";
+                    color: Theme.faint;
+                    font-size: 9.5px;
+                    vertical-alignment: center;
+                }
+
+                Kbd { label: "Ctrl O"; }
+
+                Text {
+                    text: "to open a folder";
+                    color: Theme.faint;
+                    font-size: 9.5px;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle { height: 30px; }
+
+            // Feature cards
+            HorizontalLayout {
+                spacing: 10px;
+
+                FeatureCard {
+                    icon: 13;
+                    title: "Connected notes";
+                    body: "Link ideas with [[wiki links]] and follow backlinks.";
+                }
+
+                FeatureCard {
+                    icon: 11;
+                    title: "Instant search";
+                    body: "Find text, tags and paths across the whole vault.";
+                }
+
+                FeatureCard {
+                    icon: 27;
+                    title: "Private by design";
+                    body: "Plain Markdown files. Nothing leaves this machine.";
+                }
+            }
+
+            if root.recent.length > 0: VerticalLayout {
+                spacing: 0px;
+
+                Rectangle { height: 28px; }
+
+                SectionLabel { label: "RECENT PROJECTS"; }
+
+                Rectangle { height: 6px; }
+
+                for vault in root.recent: Rectangle {
+                    height: 44px;
+                    border-radius: Theme.radius-sm;
+                    background: recent-ta.has-hover ? Theme.elevated : transparent;
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        cross-axis-alignment: center;
+
+                        Icon {
+                            kind: 9;
+                            icon-size: 15px;
+                            color: Theme.accent;
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 1px;
+                            alignment: center;
+
+                            Text {
+                                text: vault.name;
+                                color: Theme.text;
+                                font-size: 11px;
+                                overflow: elide;
+                            }
+
+                            Text {
+                                text: vault.path;
+                                color: Theme.faint;
+                                font-size: 9px;
+                                overflow: elide;
+                            }
+                        }
+
+                        Icon {
+                            kind: 25;
+                            icon-size: 13px;
+                            color: Theme.faint;
+                        }
+                    }
+
+                    recent-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-recent(vault.path); }
+                    }
+                }
+            }
+
+            Rectangle { height: 30px; }
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+
+                Rectangle {
+                    width: 5px;
+                    height: 5px;
+                    border-radius: 3px;
+                    background: Theme.success;
+                }
+
+                Text {
+                    text: "Local-first  ·  Offline  ·  Plain Markdown";
+                    color: Theme.faint;
+                    font-size: 9px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
